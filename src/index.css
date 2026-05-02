@@ -1,0 +1,32 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  margin: 0;
+  font-family: Inter, sans-serif;
+  background: #050709;
+  min-height: 100vh;
+}
+
+#root {
+  width: 100%;
+  min-height: 100vh;
+}
+
+/* Mobile → interface centrée 430px */
+@media (max-width: 768px) {
+  #root {
+    max-width: 430px;
+    margin: 0 auto;
+  }
+}
+
+/* Tablette et ordi → pleine largeur */
+@media (min-width: 769px) {
+  #root {
+    max-width: 100%;
+  }
+}
