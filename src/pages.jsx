@@ -3,6 +3,7 @@ import {
   calcScoreObjectifs, calcIndiceQualite, calcTrajectoire,
   getStatus, getStatusTraj, getIndiceLabel, fmt
 } from "./calculs"
+import { signIn, signUp } from "./lib/supabase"
 
 // ── PRIMITIVES ────────────────────────────────────────────────────
 const Label = ({ children, Cv }) => (
@@ -184,6 +185,42 @@ function CourbeBalistique({ score, color, jourAnnee=102, width=360, height=110 }
 
 // ── LOGIN ─────────────────────────────────────────────────────────
 function PageLogin({ Cv, dark, setDark, onLogin }) {
+  const [mode, setMode]         = useState("login") // "login" | "signup"
+  const [email, setEmail]       = useState("")
+  const [password, setPassword] = useState("")
+  const [fullName, setFullName] = useState("")
+  const [role, setRole]         = useState("negociateur")
+  const [loading, setLoading]   = useState(false)
+  const [error, setError]       = useState(null)
+  const [info, setInfo]         = useState(null)
+
+  const inputStyle = {
+    width:"100%", background:Cv.surface, border:`1px solid ${Cv.border}`,
+    borderRadius:10, padding:"12px 14px", color:Cv.text, fontSize:14,
+    fontFamily:"Inter, sans-serif", outline:"none", boxSizing:"border-box",
+  }
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    setError(null)
+    setInfo(null)
+    setLoading(true)
+    try {
+      if (mode === "login") {
+        const { user } = await signIn(email, password)
+        onLogin(user)
+      } else {
+        await signUp(email, password, fullName, role)
+        setInfo("Compte créé — vérifie ton email pour confirmer, puis connecte-toi.")
+        setMode("login")
+      }
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
   return (
     <div style={{
       minHeight:"100vh", background:Cv.bg,
@@ -202,7 +239,7 @@ function PageLogin({ Cv, dark, setDark, onLogin }) {
         <span style={{ color:Cv.muted, fontSize:10, fontWeight:600 }}>{dark ? "CLAIR" : "SOMBRE"}</span>
       </button>
 
-      <div style={{ textAlign:"center", marginBottom:48 }}>
+      <div style={{ textAlign:"center", marginBottom:36 }}>
         <div style={{
           width:72, height:72, borderRadius:20, margin:"0 auto 20px",
           background:`linear-gradient(145deg,${Cv.gold},${Cv.goldDim})`,
@@ -216,31 +253,88 @@ function PageLogin({ Cv, dark, setDark, onLogin }) {
         </div>
       </div>
 
-      <div style={{ width:"100%", maxWidth:360, display:"flex", flexDirection:"column", gap:12 }}>
-        <div style={{ color:Cv.muted, fontSize:11, letterSpacing:2, textAlign:"center", textTransform:"uppercase", marginBottom:4 }}>
-          Je suis…
+      <form onSubmit={handleSubmit} style={{ width:"100%", maxWidth:360, display:"flex", flexDirection:"column", gap:12 }}>
+
+        {/* Toggle login / signup */}
+        <div style={{ display:"flex", background:Cv.surface, borderRadius:10, padding:3, border:`1px solid ${Cv.border}` }}>
+          {[["login","Connexion"],["signup","Créer un compte"]].map(([m,label]) => (
+            <button key={m} type="button" onClick={() => { setMode(m); setError(null); setInfo(null) }} style={{
+              flex:1, padding:"8px 0", borderRadius:8, border:"none", cursor:"pointer",
+              background: mode===m ? `${Cv.gold}20` : "transparent",
+              color: mode===m ? Cv.gold : Cv.muted,
+              fontWeight: mode===m ? 700 : 400,
+              fontSize:12, fontFamily:"Inter, sans-serif",
+            }}>{label}</button>
+          ))}
         </div>
-        {[
-          { id:"négociateur", icon:"🏃", desc:"Suivre ma performance" },
-          { id:"coach",       icon:"🧠", desc:"Piloter mon équipe" },
-          { id:"dirigeant",   icon:"🎯", desc:"Vue réseau + paramètres" },
-        ].map(r => (
-          <button key={r.id} onClick={() => onLogin(r.id)} style={{
-            background:Cv.surface, border:`1px solid ${Cv.border}`,
-            borderRadius:14, padding:"16px 20px",
-            cursor:"pointer", display:"flex", alignItems:"center", gap:14,
-            width:"100%", fontFamily:"Inter, sans-serif",
-          }}>
-            <span style={{ fontSize:24 }}>{r.icon}</span>
-            <div style={{ textAlign:"left" }}>
-              <div style={{ color:Cv.text, fontWeight:700, fontSize:15, textTransform:"capitalize" }}>{r.id}</div>
-              <div style={{ color:Cv.muted, fontSize:12, marginTop:2 }}>{r.desc}</div>
+
+        {mode === "signup" && (
+          <>
+            <input
+              type="text" placeholder="Nom complet" value={fullName}
+              onChange={e => setFullName(e.target.value)} required
+              style={inputStyle}
+            />
+            <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
+              <div style={{ color:Cv.muted, fontSize:10, letterSpacing:1.5, textTransform:"uppercase" }}>Rôle</div>
+              <div style={{ display:"flex", gap:8 }}>
+                {[
+                  { id:"negociateur", icon:"🏃", label:"Négociateur" },
+                  { id:"coach",       icon:"🧠", label:"Coach" },
+                  { id:"dirigeant",   icon:"🎯", label:"Dirigeant" },
+                ].map(r => (
+                  <button key={r.id} type="button" onClick={() => setRole(r.id)} style={{
+                    flex:1, background: role===r.id ? `${Cv.gold}20` : Cv.surface,
+                    border:`1px solid ${role===r.id ? Cv.gold : Cv.border}`,
+                    borderRadius:10, padding:"10px 4px", cursor:"pointer",
+                    display:"flex", flexDirection:"column", alignItems:"center", gap:4,
+                    fontFamily:"Inter, sans-serif",
+                  }}>
+                    <span style={{ fontSize:18 }}>{r.icon}</span>
+                    <span style={{ color: role===r.id ? Cv.gold : Cv.muted, fontSize:10, fontWeight:700 }}>{r.label}</span>
+                  </button>
+                ))}
+              </div>
             </div>
-            <span style={{ marginLeft:"auto", color:Cv.gold, fontSize:18 }}>›</span>
-          </button>
-        ))}
-      </div>
-      <div style={{ color:Cv.muted, fontSize:10, marginTop:40, letterSpacing:1 }}>KOPILOT v1.0</div>
+          </>
+        )}
+
+        <input
+          type="email" placeholder="Email" value={email}
+          onChange={e => setEmail(e.target.value)} required
+          style={inputStyle}
+        />
+        <input
+          type="password" placeholder="Mot de passe" value={password}
+          onChange={e => setPassword(e.target.value)} required
+          style={inputStyle}
+        />
+
+        {error && (
+          <div style={{ background:"#EF444415", border:"1px solid #EF444440", borderRadius:8, padding:"10px 12px", color:"#EF4444", fontSize:12 }}>
+            {error}
+          </div>
+        )}
+        {info && (
+          <div style={{ background:"#22C55E15", border:"1px solid #22C55E40", borderRadius:8, padding:"10px 12px", color:"#22C55E", fontSize:12 }}>
+            {info}
+          </div>
+        )}
+
+        <button type="submit" disabled={loading} style={{
+          background:`linear-gradient(135deg,${Cv.gold},${Cv.goldDim})`,
+          border:"none", borderRadius:12, padding:"14px 0",
+          color:"#fff", fontWeight:700, fontSize:15,
+          cursor: loading ? "not-allowed" : "pointer",
+          opacity: loading ? 0.7 : 1,
+          fontFamily:"Inter, sans-serif",
+          marginTop:4,
+        }}>
+          {loading ? "…" : mode === "login" ? "Se connecter" : "Créer le compte"}
+        </button>
+      </form>
+
+      <div style={{ color:Cv.muted, fontSize:10, marginTop:36, letterSpacing:1 }}>KOPILOT v1.0</div>
     </div>
   )
 }

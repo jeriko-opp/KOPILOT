@@ -1,6 +1,7 @@
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { SCENARIOS, PIPELINE_INIT } from "./data/negociateur"
 import Pages from "./pages"
+import { supabase, signOut, getProfile } from "./lib/supabase"
 
 // ── DESIGN SYSTEM ─────────────────────────────────────────────────
 export const C = {
@@ -33,23 +34,55 @@ export const NAV = [
 export default function App() {
   const [dark, setDark]               = useState(true)
   const [page, setPage]               = useState("home")
-  const [role, setRole]               = useState(null)
+  const [session, setSession]         = useState(undefined) // undefined = loading
+  const [profile, setProfile]         = useState(null)
   const [scenarioKey, setScenarioKey] = useState("thomas")
   const [pipeline, setPipeline]       = useState(PIPELINE_INIT)
   const [eodDone, setEodDone]         = useState(false)
 
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session)
+      if (session) loadProfile(session.user.id)
+    })
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session)
+      if (session) loadProfile(session.user.id)
+      else setProfile(null)
+    })
+    return () => subscription.unsubscribe()
+  }, [])
+
+  async function loadProfile(userId) {
+    try {
+      const p = await getProfile(userId)
+      setProfile(p)
+    } catch {
+      setProfile(null)
+    }
+  }
+
   const Cv   = dark ? C : LIGHT
   const nego = SCENARIOS[scenarioKey]
 
+  // Chargement initial
+  if (session === undefined) {
+    return (
+      <div style={{ minHeight:"100vh", background:Cv.bg, display:"flex", alignItems:"center", justifyContent:"center" }}>
+        <div style={{ color:Cv.gold, fontSize:32, fontWeight:700 }}>K</div>
+      </div>
+    )
+  }
+
   // Pas encore connecté → page login
-  if (!role) {
+  if (!session) {
     return (
       <Pages
         page="login"
         Cv={Cv}
         dark={dark}
         setDark={setDark}
-        onLogin={(r) => { setRole(r); setPage("home") }}
+        onLogin={() => setPage("home")}
       />
     )
   }
@@ -80,6 +113,7 @@ export default function App() {
       }}>
         <div style={{ color:Cv.muted, fontSize:9, letterSpacing:1.5, textTransform:"uppercase", marginBottom:4 }}>
           Scénario test — 12 Avril 2026
+          {profile && <span style={{ marginLeft:8, color:Cv.gold }}>· {profile.full_name} ({profile.role})</span>}
         </div>
         <div style={{ display:"flex", gap:6, overflowX:"auto" }}>
           {Object.entries(SCENARIOS).map(([key, sc]) => (
@@ -108,7 +142,7 @@ export default function App() {
           setPipeline={setPipeline}
           eodDone={eodDone}
           setEodDone={setEodDone}
-          onLogout={() => { setRole(null); setPage("home"); setEodDone(false) }}
+          onLogout={async () => { await signOut(); setPage("home"); setEodDone(false) }}
         />
       </div>
 
